@@ -34,6 +34,7 @@ include_once('functions.php');
 
 // Set the content-type
 header("Content-type: image/png");
+header('Content-Disposition: inline; filename="horoscoop.png"');
 
 // Set the expiration time to 1 hour from now
 $expire_time = time() + 3600;

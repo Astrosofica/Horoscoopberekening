@@ -707,6 +707,7 @@ if ($requestedTab === 'about') {
                             <img src="./Wheel/wheel.php" alt="Astrologisch Radix" id="wheel-image">
                             <div class="wheel-toggle no-print">
                                 <a href="#" id="wheel-aspect-toggle">Toon aspectlijnen</a>
+                                <a href="./Wheel/wheel.php" id="wheel-download" download="horoscoop.png">Download afbeelding</a>
                             </div>
                         </div>
                 </section>

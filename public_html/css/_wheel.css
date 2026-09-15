@@ -38,6 +38,10 @@
     opacity: 1;
 }
 
+.wheel-toggle a + a {
+    margin-left: 1rem;
+}
+
 @media (max-width: 600px) {
     .houses-planets-container {
         flex-direction: column;
