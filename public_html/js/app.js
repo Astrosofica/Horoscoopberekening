@@ -678,6 +678,11 @@ document.addEventListener('DOMContentLoaded', function() {
     function setWheelUrl(img, on) {
         const base = img.src.split('?')[0].replace(/wheel_aspects?\.php$/, 'wheel.php');
         img.src = on ? base + '?aspects=1' : base;
+
+        const download = document.getElementById('wheel-download');
+        if (download) {
+            download.href = on ? base + '?aspects=1' : base;
+        }
     }
 
     function applyState() {
