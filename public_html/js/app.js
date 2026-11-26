@@ -667,21 +667,22 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 // ===== Wheel Aspect Lines Toggle =====
 (function() {
-    function getSlug() {
-        return new URLSearchParams(window.location.search).get('h') || 'current';
-    }
-
-    function storageKey() {
-        return 'wheel_aspects_' + getSlug();
-    }
+    const STORAGE_KEY = 'wheel_aspects';
 
     function setWheelUrl(img, on) {
-        const base = img.src.split('?')[0].replace(/wheel_aspects?\.php$/, 'wheel.php');
-        img.src = on ? base + '?aspects=1' : base;
+        const url = new URL(img.src, window.location.href);
+        if (on) {
+            url.searchParams.set('aspects', '1');
+        } else {
+            url.searchParams.delete('aspects');
+        }
+        const next = url.toString();
+
+        img.src = next;
 
         const download = document.getElementById('wheel-download');
         if (download) {
-            download.href = on ? base + '?aspects=1' : base;
+            download.href = next;
         }
     }
 
@@ -691,15 +692,16 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!img || !link) return;
 
         const url = new URL(img.src, window.location.href);
-        const saved = localStorage.getItem(storageKey());
+        const urlOn = url.searchParams.get('aspects') === '1';
+        const hasAspectsParam = url.searchParams.has('aspects');
+        const savedOn = localStorage.getItem(STORAGE_KEY) === 'on';
+        const on = urlOn || (!hasAspectsParam && savedOn);
 
-        if (saved === 'on' && url.searchParams.get('aspects') !== '1') {
+        if (on && !urlOn) {
             setWheelUrl(img, true);
-            link.textContent = 'Verberg aspectlijnen';
-        } else if (saved !== 'on' && url.searchParams.get('aspects') === '1') {
-            setWheelUrl(img, false);
-            link.textContent = 'Toon aspectlijnen';
         }
+
+        link.textContent = on ? 'Verberg aspectlijnen' : 'Toon aspectlijnen';
     }
 
     document.addEventListener('click', function(e) {
@@ -715,7 +717,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         setWheelUrl(img, !isOn);
         link.textContent = isOn ? 'Toon aspectlijnen' : 'Verberg aspectlijnen';
-        localStorage.setItem(storageKey(), isOn ? 'off' : 'on');
+        localStorage.setItem(STORAGE_KEY, isOn ? 'off' : 'on');
     });
 
     if (document.readyState === 'loading') {

@@ -1,44 +1,72 @@
 <?php
-require_once __DIR__ . '/../../config/bootstrap.php';
+require_once __DIR__ . '/../../config/bootstrap-base.php';
 
-// Try to get data from session, otherwise use hardcoded test data
-if (isset($_SESSION['wheel_data'])) {
-    $house_cusps = $_SESSION['wheel_data']['house_cusps'];
-    $planets = $_SESSION['wheel_data']['planets'];
-} else {
-    // Default test data for development
-    $house_cusps = [
-        1 => 242.4434837, 2 => 266.2266421, 3 => 299.1805031, 4 => 358.7428395,
-        5 => 19.9678896, 6 => 41.0435929, 7 => 62.4434837, 8 => 86.2266421,
-        9 => 119.1805031, 10 => 178.7428395, 11 => 199.9678896, 12 => 221.0435929
-    ];
+use Astro\Database\WheelChartRepository;
 
-    $planets = [
-        ['name' => 'Sun', 'longitude' => 116.2546858, 'house' => 8, 'speed' => 0.9856],
-        ['name' => 'Moon', 'longitude' => 100.6654060, 'house' => 8, 'speed' => 13.1764],
-        ['name' => 'Mercury', 'longitude' => 122.8794288, 'house' => 9, 'speed' => 1.1568],
-        ['name' => 'Venus', 'longitude' => 104.9154051, 'house' => 8, 'speed' => 1.3345],
-        ['name' => 'Mars', 'longitude' => 175.5075901, 'house' => 9, 'speed' => 0.5223],
-        ['name' => 'Jupiter', 'longitude' => 18.7711609, 'house' => 4, 'speed' => 0.0831],
-        ['name' => 'Saturn', 'longitude' => 321.5064139, 'house' => 3, 'speed' => -0.0354],
-        ['name' => 'Uranus', 'longitude' => 153.2257521, 'house' => 9, 'speed' => 0.0107],
-        ['name' => 'Neptune', 'longitude' => 222.8988242, 'house' => 12, 'speed' => -0.0218],
-        ['name' => 'Pluto', 'longitude' => 160.3788631, 'house' => 9, 'speed' => 0.0039],
-        ['name' => 'TNode', 'longitude' => 110.4502822, 'house' => 8, 'speed' => -0.0522],
-    ];
+$startedAt = microtime(true);
+$token = isset($_GET['c']) && is_string($_GET['c']) ? $_GET['c'] : '';
+
+$chart = null;
+$storageError = null;
+
+if (preg_match('/^[a-f0-9]{32}$/', $token)) {
+    try {
+        $chart = (new WheelChartRepository())->findByToken($token);
+    } catch (\Throwable $e) {
+        $storageError = $e;
+        error_log('[Tijd] wheel.php: opslagfout bij token ' . substr($token, 0, 8) . ': ' . $e->getMessage());
+    }
+}
+
+$payload = $chart['payload'] ?? null;
+$house_cusps = is_array($payload) ? ($payload['house_cusps'] ?? null) : null;
+$planets = is_array($payload) ? ($payload['planets'] ?? null) : null;
+
+$validChart = is_array($house_cusps)
+    && is_array($planets)
+    && $planets !== []
+    && isset($house_cusps[1], $house_cusps[10]);
+
+// Geen stille terugval: zonder kaart geen tekening.
+if ($chart === null || !$validChart) {
+    if ($storageError !== null) {
+        http_response_code(500);
+        $message = 'De kaart kon tijdelijk niet worden geladen.';
+        $logStatus = 'storage-error';
+    } else {
+        http_response_code(404);
+        $message = 'Geen kaartgegevens gevonden.';
+        $logStatus = 'not-found';
+    }
+
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+    header('X-Content-Type-Options: nosniff');
+    error_log(sprintf(
+        '[Tijd] wheel.php status=%s token=%s duur=%dms',
+        $logStatus,
+        preg_match('/^[a-f0-9]{32}$/', $token) ? substr($token, 0, 8) : '(ongeldig)',
+        (int) round((microtime(true) - $startedAt) * 1000)
+    ));
+    echo $message;
+    exit;
 }
 
 // Include the functions and configuration
 include_once('configuration.php');
 include_once('functions.php');
 
-// Set the content-type
-header("Content-type: image/png");
-header('Content-Disposition: inline; filename="horoscoop.png"');
+// Eén cachebeleid: nooit bewaren. De URL is per kaart uniek, maar het
+// beeld mag niet uit een oude browsercache komen.
+header('Content-Type: image/png');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+header('X-Content-Type-Options: nosniff');
 
-// Set the expiration time to 1 hour from now
-$expire_time = time() + 3600;
-header('Expires: '.gmdate('D, d M Y H:i:s', $expire_time).' GMT');
+$birthDate = preg_replace('/[^0-9-]/', '', (string) ($payload['birth_date'] ?? ''));
+$downloadName = $birthDate !== '' ? 'horoscoop-' . $birthDate . '.png' : 'horoscoop.png';
+header('Content-Disposition: inline; filename="' . $downloadName . '"');
 
 // Create the blank image
 $im = @imagecreatetruecolor((int)$overall_size, (int)$overall_size) or die("Cannot initialize new GD image stream");
@@ -180,6 +208,13 @@ if (isset($_GET['debug_aspects'])) {
 // Output the image
 imagepng($im);
 imagedestroy($im);
+
+error_log(sprintf(
+    '[Tijd] wheel.php status=render token=%s chart=%s duur=%dms',
+    substr($token, 0, 8),
+    substr((string) ($chart['chart_hash'] ?? ''), 0, 12),
+    (int) round((microtime(true) - $startedAt) * 1000)
+));
 
 exit();
 

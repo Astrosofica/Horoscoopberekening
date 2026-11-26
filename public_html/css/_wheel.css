@@ -42,6 +42,14 @@
     margin-left: 1rem;
 }
 
+.wheel-provenance {
+    max-width: 100%;
+    margin: var(--spacing-sm, 8px) 0 0;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #888;
+}
+
 @media (max-width: 600px) {
     .houses-planets-container {
         flex-direction: column;

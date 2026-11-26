@@ -1,10 +1,7 @@
 <?php
 
-// Load composer autoloader FIRST (before session_start for unserialize)
-$autoloaderPath = __DIR__ . '/../vendor/autoload.php';
-if (file_exists($autoloaderPath)) {
-    require_once $autoloaderPath;
-}
+// Autoloader, error handling, .env en app-config (zonder sessie)
+require_once __DIR__ . '/bootstrap-base.php';
 
 // Session security settings (before session_start)
 ini_set('session.cookie_httponly', '1');
@@ -32,27 +29,6 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
-
-// Error handling
-ini_set('display_errors', '0');
-ini_set('display_startup_errors', '0');
-ini_set('log_errors', '1');
-
-// Load environment variables
-$envFile = __DIR__ . '/../.env';
-if (file_exists($envFile)) {
-    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        if (strpos($line, '#') === 0) continue;
-        if (strpos($line, '=') !== false) {
-            list($key, $value) = explode('=', $line, 2);
-            $_ENV[trim($key)] = trim($value);
-        }
-    }
-}
-
-// Load app config
-require_once __DIR__ . '/app.php';
 
 // Generate CSRF token
 if (empty($_SESSION['csrf_token'])) {

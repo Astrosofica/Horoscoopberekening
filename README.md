@@ -102,7 +102,7 @@ HoroscopeCalculator::calculate(Horoscope $horoscope)
 
 ## Design Choices
 
-- **House system:** Koch only (most used in Western astrology)
+- **House system:** Koch only (the system used in our courses; enforced server-side)
 - **Planets:** Sun through Pluto + North Node + Chiron
 - **Aspects:** 8 standard aspects (0°, 45°, 60°, 90°, 120°, 135°, 150°, 180°)
 - **Ephemeris:** Daily positions for outer planets (Jupiter–Pluto)

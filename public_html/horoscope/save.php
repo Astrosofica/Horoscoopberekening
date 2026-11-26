@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/bootstrap.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 use Astro\Auth\AuthService;
+use Astro\Calculation\HouseCalculator;
 use Astro\Entity\Horoscope;
 use Astro\Database\HoroscopeRepository;
 
@@ -65,9 +66,8 @@ if (!empty($_POST['formatted_address'])) {
     $cleanAddress = trim(preg_replace('/\s+/', ' ', preg_replace('/\d{4}\s?[A-Z]{2}|\d{4}/', '', $_POST['formatted_address'])));
     $horoscope->setFormattedAddress($cleanAddress);
 }
-if (!empty($_POST['house_system'])) {
-    $horoscope->setHouseSystem($_POST['house_system']);
-}
+// Koch is het enige huizensysteem (cursusbeleid). Nooit uit POST overnemen.
+$horoscope->setHouseSystem(HouseCalculator::HSYS_KOCH);
 
 $horoscopeRepo = new HoroscopeRepository();
 $horoscopeRepo->create($horoscope);

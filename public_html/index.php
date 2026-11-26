@@ -31,14 +31,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['save_horoscope'])) {
 
 use Astro\Auth\AuthService;
 use Astro\Database\HoroscopeRepository;
+use Astro\Database\WheelChartRepository;
 use Astro\Geo\GeocodingService;
 use Astro\Time\AstroTime;
 use Astro\Calculation\PlanetCalculator;
 use Astro\Calculation\HouseCalculator;
 use Astro\Calculation\AspectCalculator;
-use Astro\Calculation\HousePlanetMatcher;
 use Astro\Calculation\ParsFortuna;
 use Astro\Calculation\HoroscopeCalculator;
+use Astro\Calculation\WheelChartBuilder;
 use Astro\Calculation\ProgressionCalculator;
 use Astro\Calculation\ProgressionEventCalculator;
 use Astro\Calculation\TransitCalculator;
@@ -61,7 +62,6 @@ $editSlug = null;
 // Wis horoscoop session data (via clear of new parameter)
 if (isset($_GET['clear']) && $_GET['clear'] == '1') {
     unset($_SESSION['horoscope']);
-    unset($_SESSION['wheel_data']);
     unset($_SESSION['solaar_prefill']);
     $_SESSION['flash_success'] = 'Horoscoop gewist.';
     header('Location: index.php');
@@ -71,7 +71,6 @@ if (isset($_GET['clear']) && $_GET['clear'] == '1') {
 // Start nieuwe horoscoop (vanaf dashboard) - geen flash message
 if (isset($_GET['new']) && $_GET['new'] == '1') {
     unset($_SESSION['horoscope']);
-    unset($_SESSION['wheel_data']);
     unset($_SESSION['solaar_prefill']);
     // user_id, user_email, email_verified blijven behouden (gebruiker blijft ingelogd)
     header('Location: index.php');
@@ -312,8 +311,6 @@ if ($mode === 'view' && $viewHoroscope && $_SERVER['REQUEST_METHOD'] === 'GET') 
     
     $calculator = new HoroscopeCalculator();
     $result = $calculator->calculate($viewHoroscope);
-    $wheelData = $calculator->prepareWheelData($result);
-    $_SESSION['wheel_data'] = $wheelData;
     
     // Session structuur voor lazy loading
     $_SESSION['horoscope'] = [
@@ -337,6 +334,8 @@ if ($mode === 'view' && $viewHoroscope && $_SERVER['REQUEST_METHOD'] === 'GET') 
             'planets' => $result['planets'],
             'houses' => $result['houses']['houses'],
             'ascmc' => $result['houses']['ascmc'],
+            'system' => $result['houses']['system'] ?? 'K',
+            'systemName' => $result['houses']['systemName'] ?? 'Koch',
             'julian_day' => $result['julian_day'],
         ],
         'aspects' => null, // Lazy loaded
@@ -395,6 +394,8 @@ if ($result === null && !$isSolaarPrefill && isset($_SESSION['horoscope']['core'
             })(),
         'planets' => $core['planets'] ?? [],
         'houses' => [
+            'system' => $core['system'] ?? 'K',
+            'systemName' => $core['systemName'] ?? 'Koch',
             'houses' => $core['houses'] ?? [],
             'ascmc' => $core['ascmc'] ?? [],
         ],
@@ -406,6 +407,30 @@ if ($result === null && !$isSolaarPrefill && isset($_SESSION['horoscope']['core'
         'antiscia' => $_SESSION['horoscope']['antiscia'] ?? null,
         'midpoints' => $_SESSION['horoscope']['midpoints'] ?? null,
     ];
+}
+
+// ===========================================================================
+// WIEL-IDENTITEIT - leg de tekening vast bij deze kaart
+// ===========================================================================
+$wheelToken = null;
+$wheelPayload = null;
+$wheelCalculatedAt = null;
+
+if ($result !== null
+    && $mode !== 'edit'
+    && !empty($result['houses']['houses'])
+    && !empty($result['planets'])) {
+    try {
+        $wheelPayload = (new WheelChartBuilder())->build($result);
+        $wheelChart = (new WheelChartRepository())->store($wheelPayload);
+        $wheelToken = $wheelChart['token'];
+        $wheelCalculatedAt = $wheelChart['created_at'];
+    } catch (\Throwable $e) {
+        error_log('[Tijd] Wiel-opslag mislukt: ' . $e->getMessage());
+        $wheelToken = null;
+        $wheelPayload = null;
+        $wheelCalculatedAt = null;
+    }
 }
 
 // Default tab bij resultaat is horoscope, tenzij andere tab gevraagd
@@ -677,7 +702,6 @@ if ($requestedTab === 'about') {
                                 <input type="hidden" name="offset_source" value="<?= htmlspecialchars($result['source'] ?? '') ?>">
                                 <input type="hidden" name="offset_label" value="<?= htmlspecialchars($result['label'] ?? '') ?>">
                                 <input type="hidden" name="formatted_address" value="<?= htmlspecialchars($result['address']) ?>">
-                                <input type="hidden" name="house_system" value="K">
                                 <button type="submit" name="save_horoscope" class="btn btn--save"><?= $editSlug ? 'Wijzigingen opslaan' : 'Opslaan in mijn horoscopen' ?></button>
                             </form>
                         </div>
@@ -704,11 +728,40 @@ if ($requestedTab === 'about') {
                     </div>
 
                         <div class="wheel-container">
-                            <img src="./Wheel/wheel.php" alt="Astrologisch Radix" id="wheel-image">
-                            <div class="wheel-toggle no-print">
-                                <a href="#" id="wheel-aspect-toggle">Toon aspectlijnen</a>
-                                <a href="./Wheel/wheel.php" id="wheel-download" download="horoscoop.png">Download afbeelding</a>
-                            </div>
+                            <?php if ($wheelToken && $wheelPayload): ?>
+                                <?php
+                                $chartLocal = null;
+                                $chartLocalTs = strtotime(
+                                    ($wheelPayload['birth_date'] ?? '') . ' ' . ($wheelPayload['birth_time'] ?? '')
+                                );
+                                if ($chartLocalTs) {
+                                    $chartLocal = Formatter::formatDateTime($chartLocalTs, $locale);
+                                }
+                                $wheelDownloadName = 'horoscoop.png';
+                                if (!empty($wheelPayload['birth_date'])) {
+                                    $wheelDownloadName = 'horoscoop-' . preg_replace('/[^0-9-]/', '', $wheelPayload['birth_date']) . '.png';
+                                }
+                                ?>
+                                <img src="./Wheel/wheel.php?c=<?= htmlspecialchars($wheelToken) ?>" alt="Astrologisch Radix" id="wheel-image">
+                                <div class="wheel-toggle no-print">
+                                    <a href="#" id="wheel-aspect-toggle">Toon aspectlijnen</a>
+                                    <a href="./Wheel/wheel.php?c=<?= htmlspecialchars($wheelToken) ?>" id="wheel-download" download="<?= htmlspecialchars($wheelDownloadName) ?>">Download afbeelding</a>
+                                </div>
+                                <p class="wheel-provenance">
+                                    Berekend op <?= htmlspecialchars(date('d-m-Y H:i', strtotime((string) $wheelCalculatedAt))) ?>
+                                    · <?= htmlspecialchars($wheelPayload['house_system_name']) ?>
+                                    <?php if ($chartLocal): ?>
+                                        · <?= htmlspecialchars($chartLocal['date']) ?>, <?= htmlspecialchars($chartLocal['time']) ?>
+                                    <?php endif; ?>
+                                    <?php if (!empty($wheelPayload['offset_label'])): ?>
+                                        (<?= htmlspecialchars($wheelPayload['offset_label']) ?>)
+                                    <?php endif; ?>
+                                    · <?= htmlspecialchars($wheelPayload['location_name']) ?>
+                                    (<?= Formatter::formatLat((float) $wheelPayload['latitude']) ?>, <?= Formatter::formatLon((float) $wheelPayload['longitude']) ?>)
+                                </p>
+                            <?php else: ?>
+                                <p class="form-error">De tekening kon niet worden geladen.</p>
+                            <?php endif; ?>
                         </div>
                 </section>
 

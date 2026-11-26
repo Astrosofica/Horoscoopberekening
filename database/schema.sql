@@ -46,6 +46,18 @@ CREATE TABLE IF NOT EXISTS horoscopes (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 
+-- Wiel-identiteit: tekeninggegevens per kaart (token in de beeld-URL)
+-- Koch is het enige huizensysteem; house_system blijft als 'K' bewaard.
+CREATE TABLE IF NOT EXISTS wheel_charts (
+    token CHAR(32) NOT NULL,
+    chart_hash CHAR(64) NOT NULL,
+    payload MEDIUMTEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (token),
+    UNIQUE KEY idx_wheel_charts_hash (chart_hash),
+    KEY idx_wheel_charts_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Indexen voor performance
 CREATE INDEX IF NOT EXISTS idx_horoscopes_user_id ON horoscopes(user_id);
 CREATE INDEX IF NOT EXISTS idx_horoscopes_created_at ON horoscopes(created_at);

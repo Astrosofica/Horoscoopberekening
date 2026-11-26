@@ -67,6 +67,7 @@ class ProgressionCalculator
         $preTimestamp = $birthTimestamp + ($years * 86400);
         $postTimestamp = $birthTimestamp + (($years + 1) * 86400);
 
+        // Koch is het enige huizensysteem (cursusbeleid), ook voor progressies.
         $preHouses = $this->houseCalculator->calculateByTimestamp(
             $preTimestamp,
             $latitude,
