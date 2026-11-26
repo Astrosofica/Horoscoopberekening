@@ -10,7 +10,7 @@
                 <th>Positie 1</th>
                 <th>Positie 2</th>
             </tr>
-            <?php foreach ($result['aspects'] as $aspect): ?>
+            <?php foreach (($result['aspects'] ?? []) as $aspect): ?>
                 <tr class="<?= $aspect->isDominant ? 'row--dominant' : '' ?>">
                     <td class="text-center"><span class="astro-glyph"><?= \Astro\Glyph\SymbolGlyph::getPlanetGlyphByName($aspect->planet1Name) ?></span></td>
                     <td class="text-center"><span class="astro-glyph"><?= \Astro\Glyph\SymbolGlyph::getAspectGlyph($aspect->aspectDegrees) ?></span></td>

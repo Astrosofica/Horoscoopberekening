@@ -29,15 +29,16 @@ class HoroscopeCalculator
         $utcTimestamp = $horoscope->getUtcTimestamp();
         $latitude = $horoscope->getLatitude();
         $longitude = $horoscope->getLongitude();
-        $houseSystem = $horoscope->getHouseSystem();
 
         $planetResult = $this->planetCalculator->calculateForTimestamp($utcTimestamp);
 
+        // Koch is het enige huizensysteem (cursusbeleid). Ook een oude rij
+        // met een ander stelsel wordt zo als Koch getekend.
         $houseResult = $this->houseCalculator->calculateByTimestamp(
             $utcTimestamp,
             $latitude,
             $longitude,
-            $houseSystem
+            HouseCalculator::HSYS_KOCH
         );
 
         $ascendant = $houseResult['ascmc']['ascendant']['longitude'];

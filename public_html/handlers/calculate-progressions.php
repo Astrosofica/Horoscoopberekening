@@ -49,6 +49,8 @@ if (!isset($_SESSION['horoscope']['core']) && $viewHoroscope) {
             'planets' => $calcResult['planets'],
             'houses' => $calcResult['houses']['houses'],
             'ascmc' => $calcResult['houses']['ascmc'],
+            'system' => $calcResult['houses']['system'] ?? 'K',
+            'systemName' => $calcResult['houses']['systemName'] ?? 'Koch',
             'julian_day' => $calcResult['julian_day'],
         ],
         'aspects' => null,

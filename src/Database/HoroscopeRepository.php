@@ -3,6 +3,7 @@
 namespace Astro\Database;
 
 use PDO;
+use Astro\Calculation\HouseCalculator;
 use Astro\Entity\Horoscope;
 
 class HoroscopeRepository
@@ -131,7 +132,7 @@ class HoroscopeRepository
             $horoscope->getOffsetSource(),
             $horoscope->getOffsetLabel(),
             $horoscope->getFormattedAddress(),
-            $horoscope->getHouseSystem()
+            HouseCalculator::HSYS_KOCH
         ]);
 
         $id = (int) $this->db->lastInsertId();
@@ -177,7 +178,7 @@ class HoroscopeRepository
             $horoscope->getOffsetSource(),
             $horoscope->getOffsetLabel(),
             $horoscope->getFormattedAddress(),
-            $horoscope->getHouseSystem(),
+            HouseCalculator::HSYS_KOCH,
             $horoscope->getId(),
             $horoscope->getUserId()
         ]);
