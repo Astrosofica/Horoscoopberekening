@@ -30,7 +30,6 @@ use Astro\Calculation\HoroscopeCalculator;
 use Astro\Calculation\PlanetCalculator;
 use Astro\Calculation\HouseCalculator;
 use Astro\Calculation\AspectCalculator;
-use Astro\Calculation\HousePlanetMatcher;
 use Astro\Calculation\ParsFortuna;
 
 $firstname = trim($_POST['firstname'] ?? '');
@@ -199,19 +198,6 @@ if (!isset($error)) {
                     $result['local_timestamp'] = $localTimestamp;
                 }
 
-                $housePlanetMatcher = new HousePlanetMatcher();
-                $planetsForWheel = $housePlanetMatcher->match(
-                    $result['planets'],
-                    $result['houses']['houses']
-                );
-                $houseCuspsForWheel = $housePlanetMatcher->extractHouseCusps($result['houses']['houses']);
-
-                $_SESSION['wheel_data'] = [
-                    'name' => $personName,
-                    'house_cusps' => $houseCuspsForWheel,
-                    'planets' => $planetsForWheel
-                ];
-                
                 // Verwijder oude progression/transit markers bij nieuwe horoscoop
                 unset($_SESSION['just_submitted_progressions'], $_SESSION['just_submitted_transits']);
                 
@@ -240,6 +226,8 @@ if (!isset($error)) {
                         'planets' => $result['planets'],
                         'houses' => $result['houses']['houses'],
                         'ascmc' => $result['houses']['ascmc'],
+                        'system' => $result['houses']['system'] ?? 'K',
+                        'systemName' => $result['houses']['systemName'] ?? 'Koch',
                         'julian_day' => $result['julian_day'],
                     ],
                     'aspects' => null, // Lazy loaded
